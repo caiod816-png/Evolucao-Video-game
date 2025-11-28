@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evolução dos Videogames • 1972 – 2025</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { background:#000; color:#fff; font-family:'Roboto',sans-serif; overflow:hidden; height:100vh; cursor:none; }
+        canvas { position:fixed; top:0; left:0; }
+        
+        body::after { content:''; position:fixed; top:0; left:0; width:100%; height:100%;
+            background:linear-gradient(transparent 50%, rgba(0,0,0,0.15) 50%);
+            background-size:100% 4px; pointer-events:none; opacity:0; transition:opacity 1.5s; }
+        body.arcade::after  { opacity:0.45; }
+        body.retro::after   { opacity:0.25; background-size:100% 8px; }
+        body.modern::after  { opacity:0; }
+
+        #overlay { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; opacity:0; transition:opacity 2s; }
+        body.arcade #overlay  { background:radial-gradient(circle at 50% 0%, #0f03 0%, transparent 60%); opacity:0.12; }
+        body.retro #overlay   { background:radial-gradient(circle at 50% 50%, #ff08 0%, transparent 70%); opacity:0.08; }
+        body.modern #overlay  { background:radial-gradient(ellipse at 50% 20%, #107c1033 0%, transparent 70%); opacity:0.4; }
+
+        .content { position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
+            text-align:center; width:90%; max-width:1400px; z-index:10;
+            opacity:0; transition:all 1.5s cubic-bezier(0.22, 1, 0.36, 1); }
+        .content.active { opacity:1; transform:translate(-50%, -50%) scale(1); }
+        
+        h1 { font-family:'Orbitron', sans-serif; font-size:clamp(2.8rem, 8vw, 8rem);
+             font-weight:900; letter-spacing:5px; margin-bottom:16px; text-shadow:0 0 40px currentColor; }
+        .arcade h1  { color:#00ff41; }
+        .retro h1   { color:#ffea00; }
+        .modern h1  { color:#fff; text-shadow:0 0 60px #107c10; }
+
+        .subtitle { font-size:clamp(1.3rem, 3.5vw, 2.6rem); font-weight:300; opacity:0.92; margin:30px 0 50px; line-height:1.5; }
+        .icons { font-size:clamp(1.1rem, 2.6vw, 2rem); font-weight:700; letter-spacing:2px; opacity:0.9; margin-top:30px; }
+
+        /* Botões ainda menores e quase invisíveis */
+        .nav-btn {
+            position:fixed; top:50%; transform:translateY(-50%);
+            width:40px; height:40px; border-radius:50%;
+            background:rgba(255,255,255,0.05); backdrop-filter:blur(10px);
+            border:1.5px solid; display:flex; align-items:center; justify-content:center;
+            font-size:20px; opacity:0.4; cursor:pointer; z-index:100;
+            transition:all 0.5s; user-select:none;
+        }
+        #prevBtn { left:20px; }
+        #nextBtn { right:20px; }
+        .arcade .nav-btn  { border-color:#00ff41; color:#00ff41; }
+        .retro .nav-btn   { border-color:#ffea00; color:#ffea00; }
+        .modern .nav-btn  { border-color:#107c10; color:#107c10; }
+        .nav-btn:hover { opacity:1; transform:translateY(-50%) scale(1.4); background:rgba(255,255,255,0.2); }
+
+        #progress { position:fixed; bottom:30px; left:50%; transform:translateX(-50%);
+                    width:60%; height:5px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden; z-index:20; }
+        #bar { width:0%; height:100%; background:#107c10; box-shadow:0 0 20px #107c10; transition:width 0.8s ease; }
+    </style>
+</head>
+<body class="arcade">
+    <canvas id="canvas"></canvas>
+    <div id="overlay"></div>
+    
+    <div class="content" id="content">
+        <h1 id="title"></h1>
+        <p class="subtitle" id="desc"></p>
+        <p class="icons" id="icons"></p>
+    </div>
+
+    <div class="nav-btn" id="prevBtn">←</div>
+    <div class="nav-btn" id="nextBtn">→</div>
+
+    <div id="progress"><div id="bar"></div></div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, level = 0, time = 0;
+
+        const generations = [
+            {title:"1ª GERAÇÃO • 1972–1977", desc:"Tudo começou em laboratórios e garagens. O Magnavox Odyssey (1972) foi o primeiro console doméstico. Pong (1972) transformou uma bola quicando em fenômeno mundial e criou a indústria que conhecemos.", icons:"Magnavox Odyssey • Atari Pong", theme:"arcade"},
+            {title:"2ª GERAÇÃO • 1976–1983", desc:"Cartuchos intercambiáveis chegaram com o Atari 2600. Milhares de jogos inundaram o mercado — muitos de péssima qualidade. Resultado: o Grande Crash de 1983 quase matou os videogames na América.", icons:"Atari 2600 • Space Invaders • Pac-Man • Pitfall!", theme:"arcade"},
+            {title:"3ª GERAÇÃO • 1983–1987", desc:"A Nintendo salvou a indústria com o NES e rigoroso controle de qualidade. Super Mario Bros. e The Legend of Zelda criaram gêneros inteiros e transformaram jogos em arte narrativa.", icons:"NES / Famicom • Super Mario Bros. • Zelda • Metroid", theme:"arcade"},
+            {title:"4ª GERAÇÃO • 1987–1995", desc:"Era dos 16 bits e da maior guerra de consoles da história. Sega desafiou a Nintendo com velocidade e atitude. Sonic tornou-se ícone. Street Fighter II inventou os jogos de luta modernos.", icons:"Mega Drive • SNES • Sonic • Street Fighter II • Final Fantasy VI", theme:"retro"},
+            {title:"5ª GERAÇÃO • 1994–2002", desc:"A grande virada para o 3D. PlayStation popularizou CDs, polígonos e histórias cinematográficas. Resident Evil, Metal Gear Solid e Final Fantasy VII elevaram games ao nível de cinema.", icons:"PlayStation • Nintendo 64 • Saturn • Resident Evil • Ocarina of Time", theme:"retro"},
+            {title:"6ª GERAÇÃO • 1998–2006", desc:"PlayStation 2 tornou-se o console mais vendido da história (155 milhões). Xbox trouxe online massivo para consoles. Grand Theft Auto III redefiniu mundos abertos e liberdade.", icons:"PS2 • Xbox • GameCube • Dreamcast • GTA III • Halo", theme:"retro"},
+            {title:"7ª GERAÇÃO • 2005–2013", desc:"Alta definição chegou de vez. Wii popularizou motion control e levou jogos para salas de estar do mundo todo. Xbox 360 e PS3 criaram a era do multiplayer online persistente.", icons:"Xbox 360 • PS3 • Wii • Call of Duty • Skyrim • Uncharted", theme:"modern"},
+            {title:"8ª GERAÇÃO • 2012–2020", desc:"Consoles híbridos (Switch), streaming, esports e battle royale dominam. Fortnite se torna fenômeno cultural. Jogos como serviço e cross-play viram padrão.", icons:"PS4 • Xbox One • Nintendo Switch • Fortnite • The Last of Us Part II", theme:"modern"},
+            {title:"9ª GERAÇÃO • 2020–HOJE", desc:"Ray tracing, loadings instantâneos com SSD, 120 FPS, VR/AR avançada e cloud gaming. A linha entre console e PC desaparece. O futuro é imersivo, conectado e sem limites.", icons:"PS5 • Xbox Series X|S • Steam Deck • Meta Quest • Cloud Gaming", theme:"modern"},
+            {title:"O FUTURO JÁ COMEÇOU", desc:"Inteligência artificial, mundos persistentes, realidade misturada e jogos que aprendem com você. A próxima década será a mais revolucionária da história dos videogames.", icons:"2025 → ∞", theme:"modern"}
+        ];
+
+        function resize() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+        function setTheme(t) { document.body.className = t; }
+
+        function showLevel() {
+            const g = generations[level];
+            setTheme(g.theme);
+            document.getElementById('title').textContent = g.title;
+            document.getElementById('desc').textContent = g.desc;
+            document.getElementById('icons').textContent = g.icons;
+            document.getElementById('bar').style.width = (level / (generations.length-1)*100) + '%';
+            document.getElementById('content').classList.remove('active');
+            setTimeout(() => document.getElementById('content').classList.add('active'), 100);
+        }
+
+        function next() { level = (level + 1) % generations.length; showLevel(); }
+        function prev() { if (level > 0) level--; showLevel(); }
+
+        // ANIMAÇÕES ÚNICAS PARA CADA GERAÇÃO
+        function render() {
+            time += 0.015;
+            ctx.fillStyle = 'rgba(0,0,0,0.07)';
+            ctx.fillRect(0,0,w,h);
+
+            switch(level) {
+                case 0: // 1ª – Pong clássico
+                    const px = w/2 + Math.sin(time*4)*380;
+                    const py = h/2 + Math.cos(time*3.2)*220;
+                    ctx.strokeStyle = '#00ff41'; ctx.lineWidth = 14;
+                    ctx.beginPath(); ctx.arc(px,py,22,0,Math.PI*2); ctx.stroke();
+                    ctx.fillStyle = '#00ff41'; ctx.fillRect(w/2-5, py-60, 10, 120);
+                    ctx.fillRect(w/2-5, h/2-60, 10, 120);
+                    break;
+
+                case 1: // 2ª – Space Invaders descendo
+                    for(let i=0;i<11;i++){
+                        const x = (w/11)*i + Math.sin(time + i*0.5)*60;
+                        const y = 120 + (time*40 + i*30) % 300;
+                        ctx.fillStyle = '#00ff41';
+                        ctx.fillRect(x-20, y, 40, 30);
+                        ctx.fillRect(x-10, y-15, 20, 20);
+                    }
+                    break;
+
+                case 2: // 3ª – Mario pulando
+                    const marioX = w/2 - 50 + Math.sin(time*5)*200;
+                    const marioY = h/2 + Math.sin(time*8)*80;
+                    ctx.fillStyle = '#ff0000'; ctx.fillRect(marioX, marioY, 50, 60);
+                    ctx.fillStyle = '#ffdbac'; ctx.fillRect(marioX+10, marioY-20, 30, 30);
+                    break;
+
+                case 3: // 4ª – Anéis do Sonic girando
+                    for(let i=0;i<8;i++){
+                        const a = time*3 + i*0.8;
+                        const r = 80 + i*50;
+                        ctx.strokeStyle = '#FFD700'; ctx.lineWidth = 12;
+                        ctx.beginPath(); ctx.arc(w/2 + Math.cos(a)*r, h/2 + Math.sin(a)*r*0.3, 35, 0, Math.PI*2); ctx.stroke();
+                    }
+                    break;
+
+                case 4: // 5ª – Polígonos low-poly explodindo
+                    for(let i=0;i<20;i++){
+                        const a = time*2 + i*0.4;
+                        const dist = 50 + (time*100 + i*40) % 400;
+                        ctx.fillStyle = `hsl(${i*18},100%,60%)`;
+                        ctx.beginPath();
+                        ctx.moveTo(w/2 + Math.cos(a)*dist, h/2 + Math.sin(a)*dist*0.4);
+                        for(let j=1;j<4;j++) ctx.lineTo(w/2 + Math.cos(a+j*2.4)*dist*0.8, h/2 + Math.sin(a+j*2.4)*dist*0.4);
+                        ctx.closePath(); ctx.fill();
+                    }
+                    break;
+
+                case 5: // 6ª – Cubo 3D girando (PS2/Xbox era)
+                    const cube = [
+                        [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1]],
+                        [[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]
+                    ];
+                    const rot = time*0.8;
+                    const points = [];
+                    cube.flat().forEach(p=>{
+                        let x = p[0]*Math.cos(rot) - p[2]*Math.sin(rot);
+                        let z = p[0]*Math.sin(rot) + p[2]*Math.cos(rot);
+                        let y = p[1];
+                        const scale = 800/(800+z*300);
+                        points.push([w/2 + x*150*scale, h/2 + y*150*scale]);
+                    });
+                    ctx.strokeStyle = '#00ff00'; ctx.lineWidth = 4;
+                    [0,4,1,5,2,6,3,7].forEach(i=>ctx.strokeRect(points[i][0]-20, points[i][1]-20,40,40));
+                    break;
+
+                case 6: // 7ª – Partículas HD explodindo (Xbox 360/PS3)
+                    for(let i=0;i<80;i++){
+                        const a = time*0.8 + i*0.2;
+                        const r = (time*3 + i*10) % 500;
+                        const x = w/2 + Math.cos(a)*r;
+                        const y = h/2 + Math.sin(a)*r*0.3;
+                        ctx.fillStyle = `hsla(${200+i*5},100%,70%,0.8)`;
+                        ctx.beginPath(); ctx.arc(x,y,6,0,Math.PI*2); ctx.fill();
+                    }
+                    break;
+
+                case 7: // 8ª – Grid infinito (Switch/Fortnite era)
+                    ctx.strokeStyle = 'rgba(0,255,255,0.3)'; ctx.lineWidth = 2;
+                    for(let z=0;z<20;z++){
+                        const scale = 2000/(z*100+500);
+                        const y = h*0.8;
+                        ctx.beginPath();
+                        ctx.moveTo(w/2 - 800*scale, y);
+                        ctx.lineTo(w/2 + 800*scale, y);
+                        ctx.stroke();
+                    }
+                    break;
+
+                case 8: // 9ª – Ray tracing + orbes flutuantes
+                    for(let i=0;i<40;i++){
+                        const a = time*0.4 + i*0.35;
+                        const r = 200 + i*30;
+                        const hue = (time*20 + i*15) % 360;
+                        ctx.fillStyle = `hsl(${hue},100%,65%)`;
+                        ctx.shadowColor = `hsl(${hue},100%,70%)`;
+                        ctx.shadowBlur = 40;
+                        ctx.beginPath();
+                        ctx.arc(w/2 + Math.cos(a)*r, h/2 + Math.sin(a)*r*0.35, 15 + Math.sin(time*2+i)*8, 0, Math.PI*2);
+                        ctx.fill();
+                    }
+                    ctx.shadowBlur = 0;
+                    break;
+
+                case 9: // Futuro – Universo expandindo
+                    for(let i=0;i<120;i++){
+                        const a = time*0.15 + i*0.1;
+                        const r = (time + i*20) % 800;
+                        const hue = (time*10 + i*3) % 360;
+                        ctx.fillStyle = `hsla(${hue},100%,70%,0.6)`;
+                        ctx.beginPath();
+                        ctx.arc(w/2 + Math.cos(a)*r, h/2 + Math.sin(a)*r*0.25, 3 + Math.sin(time+i)*2, 0, Math.PI*2);
+                        ctx.fill();
+                    }
+                    break;
+            }
+            requestAnimationFrame(render);
+        }
+
+        window.addEventListener('resize', resize);
+        document.getElementById('nextBtn').addEventListener('click', next);
+        document.getElementById('prevBtn').addEventListener('click', prev);
+        document.addEventListener('keydown', e=>{
+            if(e.key==='ArrowRight' || e.key===' ') {e.preventDefault(); next();}
+            if(e.key==='ArrowLeft') {e.preventDefault(); prev();}
+        });
+        canvas.addEventListener('click', next);
+
+        resize();
+        showLevel();
+        render();
+        document.documentElement.requestFullscreen().catch(()=>{});
+    </script>
+</body>
+</html>
